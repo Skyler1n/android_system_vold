@@ -80,7 +80,7 @@ void VolumeManager::readInitialState() {
     /*
      * Read the initial mass storage enabled state
      */
-    if ((fp = fopen("/sys/devices/virtual/usb_composite/usb_mass_storage/enable", "r"))) {
+    if ((fp = fopen("/sys/class/usb_composite/usb_mass_storage/enable", "r"))) {
         if (fgets(state, sizeof(state), fp)) {
             mUsbMassStorageEnabled = !strncmp(state, "1", 1);
         } else {
@@ -94,7 +94,7 @@ void VolumeManager::readInitialState() {
     /*
      * Read the initial USB connected state
      */
-    if ((fp = fopen("/sys/devices/virtual/switch/usb_configuration/state", "r"))) {
+    if ((fp = fopen("/sys/class/switch/usb_configuration/state", "r"))) {
         if (fgets(state, sizeof(state), fp)) {
             mUsbConnected = !strncmp(state, "1", 1);
         } else {

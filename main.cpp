@@ -89,7 +89,7 @@ int main() {
     {
         FILE *fp;
         char state[255];
-        if ((fp = fopen("/sys/devices/virtual/switch/usb_mass_storage/state",
+        if ((fp = fopen("/sys/class/switch/usb_mass_storage/state",
                          "r"))) {
             if (fgets(state, sizeof(state), fp)) {
                 if (!strncmp(state, "online", 6)) {
@@ -107,7 +107,7 @@ int main() {
     }
 #endif
 
-//    coldboot("/sys/class/switch");
+    coldboot("/sys/class/switch");
 
     /*
      * Now that we're up, we can respond to commands
