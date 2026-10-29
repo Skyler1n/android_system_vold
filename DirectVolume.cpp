@@ -153,7 +153,10 @@ void DirectVolume::handleDiskAdded(const char *devpath, NetlinkEvent *evt) {
         mDiskNumParts = atoi(tmp);
     } else {
         SLOGW("Kernel block uevent missing 'NPARTS'");
-        mDiskNumParts = 1;
+        // RK28 MTD block devices are whole-disk volumes without child
+        // partitions. Treat a missing NPARTS field as zero, as CM7 does,
+        // so the volume can leave Pending and be mounted.
+        mDiskNumParts = 0;
     }
 
     char msg[255];
