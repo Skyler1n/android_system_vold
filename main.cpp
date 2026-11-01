@@ -166,7 +166,8 @@ static int process_config(VolumeManager *vm) {
     Volume *vol = 0;
 
     if ((fp = fopen("/proc/cmdline", "r"))) {
-        while (fscanf(fp, "%s", line) > 0) {
+        // RK28 mtdparts= exceeds this buffer; bound command-line tokens.
+        while (fscanf(fp, "%254s", line) == 1) {
             if (!strncmp(line, "SDCARD=", 7)) {
                 const char *sdcard = line + 7;
                 if (*sdcard) {
