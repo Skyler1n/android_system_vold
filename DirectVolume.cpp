@@ -163,7 +163,8 @@ void DirectVolume::handleDiskAdded(const char *devpath, NetlinkEvent *evt) {
         mDiskNumParts = atoi(tmp);
     } else {
         SLOGW("Kernel block uevent missing 'NPARTS'");
-        mDiskNumParts = 1;
+        // RK28 exports whole-disk MTD volumes with no child partitions.
+        mDiskNumParts = 0;
     }
 
     int partmask = 0;
@@ -266,7 +267,8 @@ void DirectVolume::handleDiskChanged(const char *devpath, NetlinkEvent *evt) {
         mDiskNumParts = atoi(tmp);
     } else {
         SLOGW("Kernel block uevent missing 'NPARTS'");
-        mDiskNumParts = 1;
+        // RK28 exports whole-disk MTD volumes with no child partitions.
+        mDiskNumParts = 0;
     }
 
     int partmask = 0;
