@@ -44,6 +44,9 @@
 
 #include "Volume.h"
 #include "VolumeManager.h"
+#ifdef VOLD_RK28_STORAGE
+#include "RK28Storage.h"
+#endif
 #include "ResponseCode.h"
 #include "Ext4.h"
 #include "Fat.h"
@@ -257,6 +260,11 @@ void Volume::setState(int state) {
     }
 
     mState = state;
+#ifdef VOLD_RK28_STORAGE
+    if (state == Volume::State_Mounted) {
+        RK28Storage::mountAliasIfReady(mVm);
+    }
+#endif
 
     SLOGD("Volume %s state changing %d (%s) -> %d (%s)", mLabel,
          oldState, stateToStr(oldState), mState, stateToStr(mState));
@@ -487,6 +495,12 @@ int Volume::mountVol() {
          */
         errno = 0;
         int gid;
+        int permMask = 0702;
+#ifdef VOLD_RK28_STORAGE
+        // No sdcard FUSE service: system-owned Settings must also be able to
+        // traverse physical storage. Keep group writes, deny world writes.
+        permMask = 0002;
+#endif
 
         // Originally, non-primary storage was set to MEDIA_RW group which
         // prevented users from writing to it. We don't want that.
@@ -507,7 +521,7 @@ int Volume::mountVol() {
                 }
 
                 if (Fat::doMount(devicePath, "/mnt/secure/staging", false, false, false,
-                        AID_SYSTEM, gid, 0702, true)) {
+                        AID_SYSTEM, gid, permMask, true)) {
                     SLOGE("%s failed to mount via VFAT (%s)\n", devicePath, strerror(errno));
                     continue;
                 }
@@ -533,7 +547,7 @@ int Volume::mountVol() {
             } else if (strcmp(fstype, "ntfs") == 0) {
 
                 if (Ntfs::doMount(devicePath, "/mnt/secure/staging", false, false, false,
-                        AID_SYSTEM, gid, 0702, true)) {
+                        AID_SYSTEM, gid, permMask, true)) {
                     SLOGE("%s failed to mount via NTFS (%s)\n", devicePath, strerror(errno));
                     continue;
                 }
@@ -550,7 +564,7 @@ int Volume::mountVol() {
                 }
 
                 if (Exfat::doMount(devicePath, "/mnt/secure/staging", false, false, false,
-                        AID_SYSTEM, gid, 0702)) {
+                        AID_SYSTEM, gid, permMask)) {
                     SLOGE("%s failed to mount via EXFAT (%s)\n", devicePath, strerror(errno));
                     continue;
                 }
@@ -827,6 +841,13 @@ int Volume::unmountVol(bool force, bool revert) {
     }
 
     setState(Volume::State_Unmounting);
+#ifdef VOLD_RK28_STORAGE
+    if (RK28Storage::unmountAlias(this, force)) {
+        setState(Volume::State_Mounted);
+        free(fuseDir);
+        return -1;
+    }
+#endif
     usleep(1000 * 1000); // Give the framework some time to react
 
     /* Undo createBindMounts(), which is only called for primary storage */

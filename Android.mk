@@ -35,6 +35,10 @@ common_shared_libraries := \
 	libcrypto \
 	libext2_blkid
 
+ifeq ($(BOARD_VOLD_RK28_STORAGE),true)
+common_src_files += RK28Storage.cpp
+endif
+
 include $(CLEAR_VARS)
 
 ifneq ($(BOARD_VOLD_MAX_PARTITIONS),)
@@ -55,6 +59,10 @@ endif
 
 ifneq ($(TARGET_FUSE_SDCARD_GID),)
 LOCAL_CFLAGS += -DFUSE_SDCARD_GID=$(TARGET_FUSE_SDCARD_GID)
+endif
+
+ifeq ($(BOARD_VOLD_RK28_STORAGE),true)
+LOCAL_CFLAGS += -DVOLD_RK28_STORAGE
 endif
 
 LOCAL_MODULE := libvold
@@ -83,6 +91,10 @@ LOCAL_SRC_FILES := \
 LOCAL_C_INCLUDES := $(common_c_includes)
 
 LOCAL_CFLAGS := -Werror=format
+
+ifeq ($(BOARD_VOLD_RK28_STORAGE),true)
+LOCAL_CFLAGS += -DVOLD_RK28_STORAGE
+endif
 
 ifneq ($(BOARD_VOLD_MAX_PARTITIONS),)
 LOCAL_CFLAGS += -DVOLD_MAX_PARTITIONS=$(BOARD_VOLD_MAX_PARTITIONS)
