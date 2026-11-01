@@ -506,7 +506,14 @@ int Volume::mountVol() {
         // prevented users from writing to it. We don't want that.
         gid = AID_SDCARD_RW;
 
-        fstype = getFsType((const char *)devicePath);
+#ifdef VOLD_RK28_STORAGE
+        if (!strcmp(getMountpoint(), "/mnt/nand")) {
+            fstype = RK28Storage::probeNandFilesystem(devicePath);
+        } else
+#endif
+        {
+            fstype = getFsType((const char *)devicePath);
+        }
 
         if (fstype != NULL) {
             if (strcmp(fstype, "vfat") == 0) {

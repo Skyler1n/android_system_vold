@@ -103,3 +103,60 @@ int RK28Storage::unmountAlias(Volume *volume, bool force) {
     return result;
 }
 
+// libblkid checks MD RAID at the end of every unknown device before FAT.
+// The stock RK28 NAND translation driver must not receive that tail probe.
+// NAND is a directly formatted FAT volume: validate its BPB at sector zero.
+namespace {
+unsigned int fatLe16(const unsigned char *p) {
+    return p[0] | (static_cast<unsigned int>(p[1]) << 8);
+}
+uint32_t fatLe32(const unsigned char *p) {
+    return fatLe16(p) | (uint32_t(fatLe16(p + 2)) << 16);
+}
+bool validFatBootSector(const unsigned char *b) {
+    if (b[510] != 0x55 || b[511] != 0xaa ||
+            !((b[0] == 0xeb && b[2] == 0x90) || b[0] == 0xe9)) return false;
+    const unsigned int bytes = fatLe16(b + 11);
+    const unsigned int cluster = b[13];
+    const unsigned int reserved = fatLe16(b + 14);
+    const unsigned int fats = b[16];
+    if ((bytes != 512 && bytes != 1024 && bytes != 2048 && bytes != 4096) ||
+            !cluster || cluster > 128 || (cluster & (cluster - 1)) ||
+            !reserved || (fats != 1 && fats != 2)) return false;
+    const unsigned int roots = fatLe16(b + 17);
+    const uint32_t total = fatLe16(b + 19) ? fatLe16(b + 19) : fatLe32(b + 32);
+    const unsigned int fat16 = fatLe16(b + 22);
+    const uint32_t fatSize = fat16 ? fat16 : fatLe32(b + 36);
+    const uint64_t overhead = uint64_t(reserved) + uint64_t(fats) * fatSize
+            + (uint64_t(roots) * 32 + bytes - 1) / bytes;
+    if (!fatSize || total <= overhead) return false;
+    const uint64_t clusters = (total - overhead) / cluster;
+    if (!clusters || clusters >= 0x0ffffff5) return false;
+    if (clusters < 65525) {
+        const unsigned int bits = clusters < 4085 ? 12 : 16;
+        return fat16 && roots && ((roots * 32) % bytes == 0)
+                && uint64_t(fatSize) * bytes * 8 >= (clusters + 2) * bits;
+    }
+    return !fat16 && !roots && fatLe16(b + 42) == 0
+            && fatLe32(b + 44) >= 2 && fatLe32(b + 44) < clusters + 2
+            && uint64_t(fatSize) * bytes / 4 >= clusters + 2;
+}
+}
+
+char *RK28Storage::probeNandFilesystem(const char *devicePath) {
+    unsigned char sector[512];
+    int fd = open(devicePath, O_RDONLY);
+    if (fd < 0) {
+        SLOGE("Cannot open NAND boot sector %s: %s", devicePath, strerror(errno));
+        return NULL;
+    }
+    ssize_t bytes;
+    do { bytes = read(fd, sector, sizeof(sector)); } while (bytes < 0 && errno == EINTR);
+    close(fd);
+    if (bytes == sizeof(sector) && validFatBootSector(sector)) {
+        SLOGI("NAND FAT boot sector verified on %s; skipping RAID tail probe", devicePath);
+        return strdup("vfat");
+    }
+    SLOGE("NAND FAT boot sector invalid on %s; not running unsafe tail probes", devicePath);
+    return NULL;
+}

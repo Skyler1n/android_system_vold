@@ -4,6 +4,7 @@
 class Volume;
 class VolumeManager;
 namespace RK28Storage {
+char *probeNandFilesystem(const char *devicePath);
 void mountAliasIfReady(VolumeManager *vm);
 int unmountAlias(Volume *volume, bool force);
 }
